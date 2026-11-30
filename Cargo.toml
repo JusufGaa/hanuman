@@ -1,0 +1,27 @@
+[package]
+name = "hanuman"
+version = "0.1.0"
+authors = ["JusufGaa <jusufgaa@gmail.com>"]
+edition = "2024"
+resolver = "2"
+description = "A wgpu-based rendering engine"
+repository = "https://github.com/hanuman-rs/hanuman"
+license = "Apache-2.0"
+
+[features]
+default = ["dep:tao", "dep:wgpu"]
+dom = ["dep:tao", "dep:wgpu"]
+realtime-game = ["dep:winit", "dep:wgpu-for-game"]
+
+[dependencies]
+tao = { version = "0.35.3", optional = true }
+wgpu = { version = "27", optional = true }
+winit = { version = "0.30", optional = true }
+
+[dependencies.wgpu-for-game]
+package = "wgpu"
+version = "30"
+optional = true
+
+[package.metadata.docs.rs]
+all-features = true
