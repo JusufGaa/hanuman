@@ -1,8 +1,37 @@
+pub mod app;
 pub mod macros;
+pub mod renderer;
+pub mod utils;
 
-#[cfg(feature = "default")]
-pub mod default_app;
-#[cfg(feature = "dom")]
-pub mod dom_app;
-#[cfg(feature = "realtime-game")]
-pub mod realtime_game_app;
+// Exactly one of the five app flavors must be enabled. Cargo features
+// are additive and cannot express exclusivity, so this is enforced
+// here at compile time.
+const APP_FLAVORS: u32 = (cfg!(feature = "default") as u32)
+    + (cfg!(feature = "dom") as u32)
+    + (cfg!(feature = "default-win7") as u32)
+    + (cfg!(feature = "dom-win7") as u32)
+    + (cfg!(feature = "realtime-game") as u32);
+const _: () = assert!(
+    APP_FLAVORS == 1,
+    "exactly one of the `default`, `dom`, `default-win7`, `dom-win7` \
+     or `realtime-game` features must be enabled"
+);
+
+// Crate-internal facades over the dependency stacks. All
+// crate-internal code refers to the windowing and rendering stacks
+// exclusively through `crate::tao` and `crate::wgpu`, never through
+// the raw dependency names.
+//
+// `default`/`dom` use tao 0.37.3 + wgpu 30; the Win7 flavors
+// (`default-win7`/`dom-win7`) switch to the Windows 7 compatible
+// stack (tao 0.35.3 + wgpu 27). Each flavor activates only its own
+// stack's dependencies, so only one stack is ever built.
+#[cfg(any(feature = "default-win7", feature = "dom-win7"))]
+pub(crate) use tao_win7 as tao;
+#[cfg(not(any(feature = "default-win7", feature = "dom-win7")))]
+pub(crate) use tao;
+
+#[cfg(any(feature = "default-win7", feature = "dom-win7"))]
+pub(crate) use wgpu_win7 as wgpu;
+#[cfg(not(any(feature = "default-win7", feature = "dom-win7")))]
+pub(crate) use wgpu;
