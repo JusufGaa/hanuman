@@ -5,13 +5,14 @@ pub(crate) mod renderer;
 use std::{
     ops::Deref,
     sync::{Arc, Mutex},
+    time::Instant,
 };
 
 // The tao facade: tao 0.37.3 with `default`/`dom`, tao 0.35.3 (Win7)
 // with `default-win7`/`dom-win7`. Shadows the extern prelude name.
 use crate::tao;
 use tao::{
-    event::{Event, WindowEvent},
+    event::{Event, StartCause, WindowEvent},
     event_loop::{
         ControlFlow, EventLoop, EventLoopProxy, EventLoopBuilder, EventLoopWindowTarget,
     },
@@ -212,11 +213,12 @@ impl TaoApp {
         }
         event_loop.run(
             move |event, target: &EventLoopWindowTarget<TaoEvent>, control_flow| {
-                // Realtime mode keeps polling so the scene renders
-                // continuously; otherwise pause when no events are
-                // available, saving CPU time.
+                // Realtime mode keeps polling; otherwise wake up at
+                // the next frame boundary of the attached windows.
                 *control_flow = if config.realtime {
                     ControlFlow::Poll
+                } else if let Some(interval) = renderer.frame_interval() {
+                    ControlFlow::WaitUntil(Instant::now() + interval)
                 } else {
                     ControlFlow::Wait
                 };
@@ -229,8 +231,9 @@ impl TaoApp {
                         // swap chain matches the new window size.
                         WindowEvent::Resized(size) => {
                             renderer.resize(window_id, size.width, size.height);
-                            // Redraw with the resized surface (the
-                            // loop is on `Wait`, so nothing else will).
+                            // Redraw immediately with the resized
+                            // surface instead of waiting for the
+                            // next frame boundary.
                             if let Some(window) = window_pool
                                 .lock()
                                 .unwrap()
@@ -242,10 +245,19 @@ impl TaoApp {
                         }
                         _ => {}
                     },
+                    Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
+                        for window in window_pool.lock().unwrap().iter() {
+                            window.request_redraw();
+                        }
+                    }
                     // In tao the redraw event is top-level (winit 0.30
                     // style `WindowEvent::RedrawRequested` does not
                     // exist in either supported tao version).
-                    Event::RedrawRequested(window_id) => renderer.render(window_id),
+                    Event::RedrawRequested(window_id) => {
+                        if let Some(deadline) = renderer.render(window_id) {
+                            *control_flow = ControlFlow::WaitUntil(deadline);
+                        }
+                    }
                     Event::UserEvent(TaoEvent::CreateWindow) => {
                         // The event loop target is exactly what
                         // `WindowBuilder::build` needs, so windows can

@@ -12,7 +12,7 @@ repository = "https://github.com/hanuman-rs/hanuman"
 license = "Apache-2.0"
 
 [features]
-# The five app flavors are strictly mutually exclusive — exactly one
+# The six app flavors are strictly mutually exclusive — exactly one
 # must be enabled (Cargo features are additive, so this is enforced by
 # an `assert!` in `lib.rs`, not by Cargo). `default` is the crate's
 # default feature; every other flavor needs `--no-default-features`.
@@ -21,11 +21,15 @@ license = "Apache-2.0"
 # - `default` / `dom`: tao 0.37.3 + wgpu 30
 # - `default-win7` / `dom-win7`: tao 0.35.3 + wgpu 27 (Windows 7)
 # - `realtime-game`: winit 0.30 + wgpu 30
+# - `realtime-game-with-webview`: wgpu 30 + WebView, with the windowing
+#   stack chosen by target: winit 0.30 on Windows/macOS/iOS, tao 0.37.3
+#   on Linux/Android.
 default = ["dep:tao", "dep:wgpu"]
 dom = ["dep:tao", "dep:wgpu"]
 default-win7 = ["dep:tao-win7", "dep:wgpu-win7"]
 dom-win7 = ["dep:tao-win7", "dep:wgpu-win7"]
 realtime-game = ["dep:winit", "dep:wgpu"]
+realtime-game-with-webview = ["dep:winit-webview", "dep:tao-webview", "dep:wgpu"]
 
 [dependencies]
 # The regular stack for every other target.
@@ -43,6 +47,16 @@ pollster = "0.4"
 [target.'cfg(windows)'.dependencies]
 tao-win7 = { package = "tao", version = "0.35.3", optional = true }
 wgpu-win7 = { package = "wgpu", version = "27", optional = true }
+
+# `realtime-game-with-webview` picks its windowing stack by target. The
+# feature activates both aliases; Cargo only builds the one whose cfg
+# matches, so the other stack is never compiled. The aliases keep these
+# deps independent from the `realtime-game` / `dom` stacks above.
+[target.'cfg(any(windows, target_os = "macos", target_os = "ios"))'.dependencies]
+winit-webview = { package = "winit", version = "0.30", optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+tao-webview = { package = "tao", version = "0.37.3", optional = true }
 
 [package.metadata.docs.rs]
 # The app flavors are mutually exclusive, so only one can be enabled

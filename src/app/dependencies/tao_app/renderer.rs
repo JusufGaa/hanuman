@@ -1,14 +1,15 @@
 //! The per-window renderer of the tao stack: keys the
 //! environment-independent wgpu render targets
-//! ([`crate::renderer::RenderTarget`]) by tao window id.
+//! ([`crate::renderer::WindowTarget`]) by tao window id.
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 // The tao and wgpu facades: tao 0.37.3 + wgpu 30 with `default`/`dom`,
 // tao 0.35.3 + wgpu 27 (Win7) with `default-win7`/`dom-win7`. They
 // shadow the extern prelude names.
-use crate::renderer::RenderTarget;
+use crate::renderer::WindowTarget;
 use crate::wgpu;
 use crate::tao::window::{Window, WindowId};
 
@@ -16,7 +17,7 @@ use crate::tao::window::{Window, WindowId};
 /// window, keyed by the tao window id.
 pub(crate) struct Renderer {
     instance: wgpu::Instance,
-    render_targets: HashMap<WindowId, RenderTarget>,
+    render_targets: HashMap<WindowId, WindowTarget>,
 }
 
 /// Returns the inner size of the window in physical pixels as
@@ -35,6 +36,7 @@ fn window_size(window: &Window) -> (u32, u32) {
 /// (linear) clear value to sRGB on store — so the sRGB bytes must be
 /// decoded to linear first, otherwise the rendered background differs
 /// from the OS window background and the first frames flicker.
+#[inline]
 pub(crate) fn wgpu_color(rgb: (u8, u8, u8), format: wgpu::TextureFormat) -> wgpu::Color {
     // The standard sRGB transfer function (IEC 61966-2-1).
     let srgb_to_linear = |c: f64| {
@@ -156,19 +158,29 @@ impl Renderer {
         // RGB888 background color is converted here, where the format
         // is known.
         let clear_color = wgpu_color(background_color, format);
-        self.render_targets.insert(
-            window.id(),
-            RenderTarget::new(surface, config, device, queue, clear_color),
-        );
+        let mut target = WindowTarget::new(surface, config, device, queue, clear_color);
+        // 24 Hz is enough for the tao stack's mostly-static windows
+        // and keeps GPU power use low.
+        target.set_frame_rate(24u8);
+        self.render_targets.insert(window.id(), target);
         Ok(())
     }
 
-    /// Renders one frame for the window with the given id. Does
-    /// nothing if the window has no attached render target.
-    pub(crate) fn render(&mut self, window_id: WindowId) {
-        if let Some(target) = self.render_targets.get_mut(&window_id) {
-            target.render();
+    /// The shortest frame interval among the attached windows.
+    pub(crate) fn frame_interval(&self) -> Option<Duration> {
+        self.render_targets.values().map(|target| target.frame_interval()).min()
+    }
+
+    /// Renders one frame for the window with the given id. Returns
+    /// the deadline to wait for when the frame interval has not
+    /// elapsed yet, so the caller can retry the redraw later.
+    pub(crate) fn render(&mut self, window_id: WindowId) -> Option<Instant> {
+        let target = self.render_targets.get_mut(&window_id)?;
+        if let Some(deadline) = target.frame_deadline() {
+            return Some(deadline);
         }
+        target.render();
+        None
     }
 
     /// Resizes the render target of the window with the given id.
