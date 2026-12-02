@@ -2,6 +2,49 @@
 //! dependency-level apps (`dependencies`) and the feature-level apps
 //! (`features`).
 
+// Each windowing type only exists when its stack is built. The
+// placeholders keep the trait's getter signatures well-formed in
+// every flavor; implementors override the getter for their stack.
+#[cfg(any(
+    feature = "default",
+    feature = "dom",
+    feature = "default-win7",
+    feature = "dom-win7",
+    all(
+        feature = "realtime-game-with-webview",
+        any(target_os = "linux", target_os = "android")
+    )
+))]
+use dependencies::tao_app::TaoApp;
+#[cfg(not(any(
+    feature = "default",
+    feature = "dom",
+    feature = "default-win7",
+    feature = "dom-win7",
+    all(
+        feature = "realtime-game-with-webview",
+        any(target_os = "linux", target_os = "android")
+    )
+)))]
+type TaoApp = ();
+
+#[cfg(any(
+    feature = "realtime-game",
+    all(
+        feature = "realtime-game-with-webview",
+        any(windows, target_os = "macos", target_os = "ios")
+    )
+))]
+use dependencies::winit_app::WinitApp;
+#[cfg(not(any(
+    feature = "realtime-game",
+    all(
+        feature = "realtime-game-with-webview",
+        any(windows, target_os = "macos", target_os = "ios")
+    )
+)))]
+type WinitApp = ();
+
 /// The internal `AppInternal` trait, only visible inside the crate.
 ///
 /// `App` inherits it, so every feature-specific App also implements
@@ -13,6 +56,18 @@ pub(crate) trait AppInternal {
 
     /// Whether this app is backed by the tao windowing stack.
     fn is_tao(&self) -> bool;
+
+    /// Borrows the tao app when this app is backed by tao.
+    #[inline]
+    fn try_get_tao_app(&self) -> Option<&TaoApp> {
+        None
+    }
+
+    /// Borrows the winit app when this app is backed by winit.
+    #[inline]
+    fn try_get_winit_app(&self) -> Option<&WinitApp> {
+        None
+    }
 }
 
 /// The common `App` trait implemented by every feature-level App.

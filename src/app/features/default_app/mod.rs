@@ -30,6 +30,11 @@ impl crate::app::AppInternal for DefaultApp {
     fn is_tao(&self) -> bool {
         true
     }
+
+    #[inline]
+    fn try_get_tao_app(&self) -> Option<&TaoApp> {
+        Some(&self.tao_app)
+    }
 }
 
 impl crate::app::App for DefaultApp {

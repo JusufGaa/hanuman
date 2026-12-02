@@ -57,6 +57,11 @@ impl crate::app::AppInternal for RealtimeGameApp {
     fn is_tao(&self) -> bool {
         true
     }
+
+    #[inline]
+    fn try_get_tao_app(&self) -> Option<&TaoApp> {
+        Some(&self.tao_app)
+    }
 }
 
 #[cfg(not(all(
@@ -72,6 +77,11 @@ impl crate::app::AppInternal for RealtimeGameApp {
     #[inline]
     fn is_tao(&self) -> bool {
         false
+    }
+
+    #[inline]
+    fn try_get_winit_app(&self) -> Option<&WinitApp> {
+        Some(&self.winit_app)
     }
 }
 
