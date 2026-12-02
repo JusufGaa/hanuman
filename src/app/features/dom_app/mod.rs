@@ -22,7 +22,15 @@ impl Default for DOMApp {
     }
 }
 
-impl crate::app::AppInternal for DOMApp {}
+impl crate::app::AppInternal for DOMApp {
+    fn is_winit(&self) -> bool {
+        false
+    }
+
+    fn is_tao(&self) -> bool {
+        true
+    }
+}
 
 impl crate::app::App for DOMApp {
     fn run(&mut self, config: RunConfig) {

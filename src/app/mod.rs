@@ -7,7 +7,13 @@
 /// `App` inherits it, so every feature-specific App also implements
 /// it. It carries the crate-internal API that must not leak into the
 /// crate's public interface.
-pub(crate) trait AppInternal {}
+pub(crate) trait AppInternal {
+    /// Whether this app is backed by the winit windowing stack.
+    fn is_winit(&self) -> bool;
+
+    /// Whether this app is backed by the tao windowing stack.
+    fn is_tao(&self) -> bool;
+}
 
 /// The common `App` trait implemented by every feature-level App.
 ///

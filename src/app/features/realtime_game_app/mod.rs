@@ -43,7 +43,37 @@ impl Default for RealtimeGameApp {
     }
 }
 
-impl crate::app::AppInternal for RealtimeGameApp {}
+#[cfg(all(
+    feature = "realtime-game-with-webview",
+    any(target_os = "linux", target_os = "android")
+))]
+impl crate::app::AppInternal for RealtimeGameApp {
+    #[inline]
+    fn is_winit(&self) -> bool {
+        false
+    }
+
+    #[inline]
+    fn is_tao(&self) -> bool {
+        true
+    }
+}
+
+#[cfg(not(all(
+    feature = "realtime-game-with-webview",
+    any(target_os = "linux", target_os = "android")
+)))]
+impl crate::app::AppInternal for RealtimeGameApp {
+    #[inline]
+    fn is_winit(&self) -> bool {
+        true
+    }
+
+    #[inline]
+    fn is_tao(&self) -> bool {
+        false
+    }
+}
 
 impl crate::app::App for RealtimeGameApp {
     fn run(&mut self, config: RunConfig) {

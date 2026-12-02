@@ -22,7 +22,15 @@ impl Default for DefaultApp {
     }
 }
 
-impl crate::app::AppInternal for DefaultApp {}
+impl crate::app::AppInternal for DefaultApp {
+    fn is_winit(&self) -> bool {
+        false
+    }
+
+    fn is_tao(&self) -> bool {
+        true
+    }
+}
 
 impl crate::app::App for DefaultApp {
     fn run(&mut self, config: RunConfig) {
