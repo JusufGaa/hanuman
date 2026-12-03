@@ -41,6 +41,7 @@ winit = { version = "0.30", optional = true }
 # Blocks on the async wgpu setup (`request_adapter`/`request_device`)
 # from the synchronous tao event handler.
 pollster = "0.4"
+paste = "1"
 
 # The Windows 7 stack (tao 0.37 dropped Windows 7 support, so the
 # dedicated Win7 stack stays below 0.37).

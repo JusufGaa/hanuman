@@ -249,12 +249,7 @@ impl OpReceiver for CountingReceiver {
 }
 
 fn unit_rect() -> Rect {
-    Rect {
-        left: 0.0,
-        top: 0.0,
-        right: 1.0,
-        bottom: 1.0,
-    }
+    Rect::make_ltrb(0.0, 0.0, 1.0, 1.0)
 }
 
 #[test]

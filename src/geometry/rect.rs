@@ -1,19 +1,58 @@
-//! `rect` 子模块：与 C++ `impeller/geometry/rect.h` 对应的 `TRect<T>`。
-
 use super::{GeometryScalar, Point, Scalar, TPoint, TSize};
 
-/// C++: impeller::TRect\<T\>（rect.h:121-855）。
-/// 存储形态与 rect.h 一致：LTRB 四条边。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub(crate) struct TRect<T> {
-    pub(crate) left: T,
-    pub(crate) top: T,
-    pub(crate) right: T,
-    pub(crate) bottom: T,
+    left: T,
+    top: T,
+    right: T,
+    bottom: T,
+}
+
+macro_rules! impl_trivial {
+    () => {};
+
+    (get $name:ident $(; $($rest:tt)*)?) => {
+        paste::paste! {
+            #[inline]
+            pub(crate) fn [<get_ $name>](&self) -> T {
+                self.$name
+            }
+        }
+        $(impl_trivial!($($rest)*);)?
+    };
+    (get x@$x:ident, y@$y:ident $(; $($rest:tt)*)?) => {
+        paste::paste! {
+            #[inline]
+            pub(crate) fn [<get_ $x _ $y>](&self) -> TPoint<T> {
+                TPoint::make_xy(self.$x, self.$y)
+            }
+        }
+        $(impl_trivial!($($rest)*);)?
+    };
+    (make $name:ident $params:tt =>
+        left@$left:expr, top@$top:expr, right@$right:expr, bottom@$bottom:expr
+        $(; $($rest:tt)*)?) => {
+        paste::paste! {
+            pub(crate) fn [<make_ $name>]$params -> Self {
+                Self::make_ltrb($left, $top, $right, $bottom)
+            }
+        }
+        $(impl_trivial!($($rest)*);)?
+    };
+    (make $name:ident $params:tt =>
+        left@$left:expr, top@$top:expr, width@$width:expr, height@$height:expr
+        $(; $($rest:tt)*)?) => {
+        paste::paste! {
+            pub(crate) fn [<make_ $name>]$params -> Self {
+                Self::make_xywh($left, $top, $width, $height)
+            }
+        }
+        $(impl_trivial!($($rest)*);)?
+    };
 }
 
 impl<T: GeometryScalar> TRect<T> {
-    /// C++: TRect::MakeLTRB（rect.h:129-134）
+    #[inline]
     pub(crate) fn make_ltrb(left: T, top: T, right: T, bottom: T) -> Self {
         Self {
             left,
@@ -23,7 +62,7 @@ impl<T: GeometryScalar> TRect<T> {
         }
     }
 
-    /// C++: TRect::MakeXYWH（rect.h:136-138），C++ 用 saturated::Add
+    #[inline]
     pub(crate) fn make_xywh(x: T, y: T, width: T, height: T) -> Self {
         Self {
             left: x,
@@ -33,104 +72,76 @@ impl<T: GeometryScalar> TRect<T> {
         }
     }
 
-    /// C++: TRect::MakeWH（rect.h:140-142）
-    pub(crate) fn make_wh(width: T, height: T) -> Self {
-        let zero = T::zero();
-        Self::make_ltrb(zero, zero, width, height)
-    }
+    impl_trivial!(
+        make wh(width: T, height: T) =>
+            left@T::ZERO, top@T::ZERO, width@width, height@height;
+        make size(size: TSize<T>) =>
+            left@T::ZERO, top@T::ZERO, width@size.width, height@size.height;
+        make maximum() =>
+            left@T::MIN, top@T::MIN, right@T::MAX, bottom@T::MAX;
+        make circle_bounds(center: TPoint<T>, radius: T) =>
+            left@center.x.saturating_sub(radius), top@center.y.saturating_sub(radius),
+            right@center.x.saturating_add(radius), bottom@center.y.saturating_add(radius);
+        make origin_size(origin: TPoint<T>, size: TSize<T>) =>
+            left@origin.x, top@origin.y, width@size.width, height@size.height;
 
-    /// C++: TRect::MakeOriginSize（rect.h:144-147）
-    pub(crate) fn make_origin_size(origin: TPoint<T>, size: TSize<T>) -> Self {
-        Self::make_xywh(origin.x, origin.y, size.width, size.height)
-    }
+        get left;
+        get top;
+        get right;
+        get bottom;
 
-    /// C++: TRect::MakeSize（rect.h:149-152）
-    pub(crate) fn make_size(size: TSize<T>) -> Self {
-        let zero = T::zero();
-        Self::make_ltrb(zero, zero, size.width, size.height)
-    }
+        get x@left, y@top;
+        get x@right, y@top;
+        get x@left, y@bottom;
+        get x@right, y@bottom;
+    );
 
-    /// C++: TRect::MakeCircleBounds（rect.h:156-160）
-    pub(crate) fn make_circle_bounds(center: TPoint<T>, radius: T) -> Self {
-        Self::make_ltrb(
-            center.x.saturating_sub(radius),
-            center.y.saturating_sub(radius),
-            center.x.saturating_add(radius),
-            center.y.saturating_add(radius),
-        )
-    }
-
-    /// C++: TRect::MakeMaximum（rect.h:212-217）
-    pub(crate) fn make_maximum() -> Self {
-        Self::make_ltrb(
-            T::min_value(),
-            T::min_value(),
-            T::max_value(),
-            T::max_value(),
-        )
-    }
-
-    /// C++: TRect::GetX（rect.h:367）
-    pub(crate) fn get_x(&self) -> T {
-        self.left
-    }
-
-    /// C++: TRect::GetY（rect.h:371）
-    pub(crate) fn get_y(&self) -> T {
-        self.top
-    }
-
-    /// C++: TRect::GetWidth（rect.h:375-377），C++ 用 saturated::Sub
+    /// Returns the width, clamped to zero if the right edge precedes the left edge.
+    #[inline]
     pub(crate) fn get_width(&self) -> T {
         self.right.saturating_sub(self.left)
     }
 
-    /// C++: TRect::GetHeight（rect.h:381-383）
+    /// Returns the height, clamped to zero if the bottom edge precedes the top edge.
+    #[inline]
     pub(crate) fn get_height(&self) -> T {
         self.bottom.saturating_sub(self.top)
     }
 
-    /// C++: TRect::GetOrigin（rect.h:354-356）
-    pub(crate) fn get_origin(&self) -> TPoint<T> {
-        TPoint::make_xy(self.left, self.top)
-    }
-
-    /// C++: TRect::GetSize（rect.h:361-363）
+    #[inline]
     pub(crate) fn get_size(&self) -> TSize<T> {
         TSize::new(self.get_width(), self.get_height())
     }
 
-    /// C++: TRect::GetLTRB（rect.h:421-423）
+    /// Alias for `get_left`.
+    #[inline]
+    pub(crate) fn get_x(&self) -> T {
+        self.get_left()
+    }
+
+    /// Alias for `get_top`.
+    #[inline]
+    pub(crate) fn get_y(&self) -> T {
+        self.get_top()
+    }
+
+    /// Alias for `get_left_top`.
+    #[inline]
+    pub(crate) fn get_origin(&self) -> TPoint<T> {
+        self.get_left_top()
+    }
+
+    #[inline]
     pub(crate) fn get_ltrb(&self) -> [T; 4] {
         [self.left, self.top, self.right, self.bottom]
     }
 
-    /// C++: TRect::GetXYWH（rect.h:427-429）
+    #[inline]
     pub(crate) fn get_xywh(&self) -> [T; 4] {
         [self.left, self.top, self.get_width(), self.get_height()]
     }
 
-    /// C++: TRect::GetLeftTop（rect.h:393-395）
-    pub(crate) fn get_left_top(&self) -> TPoint<T> {
-        TPoint::make_xy(self.left, self.top)
-    }
-
-    /// C++: TRect::GetRightTop（rect.h:397-399）
-    pub(crate) fn get_right_top(&self) -> TPoint<T> {
-        TPoint::make_xy(self.right, self.top)
-    }
-
-    /// C++: TRect::GetLeftBottom（rect.h:401-403）
-    pub(crate) fn get_left_bottom(&self) -> TPoint<T> {
-        TPoint::make_xy(self.left, self.bottom)
-    }
-
-    /// C++: TRect::GetRightBottom（rect.h:405-407）
-    pub(crate) fn get_right_bottom(&self) -> TPoint<T> {
-        TPoint::make_xy(self.right, self.bottom)
-    }
-
-    /// C++: TRect::GetPositive（rect.h:432-442）
+    /// Returns the rectangle with edges swapped so its size is non-negative.
     pub(crate) fn get_positive(&self) -> Self {
         if !self.is_empty() {
             return *self;
@@ -143,24 +154,143 @@ impl<T: GeometryScalar> TRect<T> {
         )
     }
 
-    /// C++: TRect::IsEmpty（rect.h:331-335）
+    /// Returns true unless both the width and height are positive.  
+    /// A zero, negative, or NaN edge counts as empty.
+    #[inline]
     pub(crate) fn is_empty(&self) -> bool {
         !(self.left < self.right && self.top < self.bottom)
     }
 
-    /// C++: TRect::IsSquare（rect.h:338-346）
+    /// Returns true if the rectangle is not empty and its width and height are equal.
+    #[inline]
     pub(crate) fn is_square(&self) -> bool {
         !self.is_empty() && self.get_width() == self.get_height()
     }
 
-    /// C++: TRect::IsMaximum（rect.h:348-350）
+    #[inline]
     pub(crate) fn is_maximum(&self) -> bool {
         *self == Self::make_maximum()
+    }
+
+    /// Returns true iff `p` is in the half-open interior of this rectangle:
+    /// the left/top edges are included, the right/bottom edges are not.
+    #[inline]
+    pub(crate) fn contains_point(&self, p: TPoint<T>) -> bool {
+        !self.is_empty()
+            && p.x >= self.left
+            && p.y >= self.top
+            && p.x < self.right
+            && p.y < self.bottom
+    }
+
+    /// Returns true iff `p` is in the closed interior of this rectangle.
+    #[inline]
+    pub(crate) fn contains_inclusive(&self, p: TPoint<T>) -> bool {
+        !self.is_empty()
+            && p.x >= self.left
+            && p.y >= self.top
+            && p.x <= self.right
+            && p.y <= self.bottom
+    }
+
+    /// An empty rectangle is contained by any non-empty rectangle, but
+    /// contains no other rectangle, not even another empty rectangle.
+    #[inline]
+    pub(crate) fn contains_rect(&self, o: Self) -> bool {
+        !self.is_empty()
+            && (o.is_empty()
+                || (o.left >= self.left
+                    && o.top >= self.top
+                    && o.right <= self.right
+                    && o.bottom <= self.bottom))
+    }
+
+    #[inline]
+    pub(crate) fn intersects_with_rect(&self, o: Self) -> bool {
+        !self.is_empty()
+            && !o.is_empty()
+            && self.left < o.right
+            && self.top < o.bottom
+            && self.right > o.left
+            && self.bottom > o.top
+    }
+
+    #[inline]
+    pub(crate) fn intersection(&self, o: Self) -> Option<Self> {
+        if !self.intersects_with_rect(o) {
+            return None;
+        }
+        Some(Self::make_ltrb(
+            T::max(self.left, o.left),
+            T::max(self.top, o.top),
+            T::min(self.right, o.right),
+            T::min(self.bottom, o.bottom),
+        ))
+    }
+
+    #[inline]
+    pub(crate) fn intersection_or_empty(&self, o: Self) -> Self {
+        self.intersection(o)
+            .unwrap_or_else(|| Self::make_ltrb(T::ZERO, T::ZERO, T::ZERO, T::ZERO))
+    }
+
+    /// Union ignores empty rectangles.
+    #[inline]
+    pub(crate) fn r#union(&self, o: Self) -> Self {
+        if self.is_empty() {
+            return o;
+        }
+        if o.is_empty() {
+            return *self;
+        }
+        Self::make_ltrb(
+            T::min(self.left, o.left),
+            T::min(self.top, o.top),
+            T::max(self.right, o.right),
+            T::max(self.bottom, o.bottom),
+        )
+    }
+
+    #[inline]
+    pub(crate) fn cutout(&self, o: Self) -> Option<Self> {
+        if self.is_empty() {
+            return None;
+        }
+
+        let [a_left, a_top, a_right, a_bottom] = self.get_ltrb();
+        let [b_left, b_top, b_right, b_bottom] = o.get_ltrb();
+
+        if b_left <= a_left && b_right >= a_right {
+            if b_top <= a_top && b_bottom >= a_bottom {
+                return None;
+            }
+            if b_top <= a_top && b_bottom > a_top {
+                return Some(Self::make_ltrb(a_left, b_bottom, a_right, a_bottom));
+            }
+            if b_bottom >= a_bottom && b_top < a_bottom {
+                return Some(Self::make_ltrb(a_left, a_top, a_right, b_top));
+            }
+        }
+        if b_top <= a_top && b_bottom >= a_bottom {
+            if b_left <= a_left && b_right > a_left {
+                return Some(Self::make_ltrb(b_right, a_top, a_right, a_bottom));
+            }
+            if b_right >= a_right && b_left < a_right {
+                return Some(Self::make_ltrb(a_left, a_top, b_left, a_bottom));
+            }
+        }
+
+        Some(*self)
+    }
+
+    #[inline]
+    pub(crate) fn cutout_or_empty(&self, o: Self) -> Self {
+        self.cutout(o)
+            .unwrap_or_else(|| Self::make_ltrb(T::ZERO, T::ZERO, T::ZERO, T::ZERO))
     }
 }
 
 impl TRect<Scalar> {
-    /// C++: TRect::GetCenter（rect.h:416-419）
     pub(crate) fn get_center(&self) -> Point {
         Point::make_xy(
             (self.left + self.right) * 0.5,
@@ -168,20 +298,22 @@ impl TRect<Scalar> {
         )
     }
 
-    /// C++: TRect::GetPoints —— 空矩形返回全 0 点组（rect.h:448-458）
+    /// Returns the four corners in triangle-strip order: top left, top right,  
+    /// bottom left, bottom right. An empty rectangle returns four zero points.
     pub(crate) fn get_points(&self) -> [Point; 4] {
         if self.is_empty() {
-            return [Point::default(); 4];
+            [Point::default(); 4]
+        } else {
+            [
+                self.get_left_top(),
+                self.get_right_top(),
+                self.get_left_bottom(),
+                self.get_right_bottom(),
+            ]
         }
-        [
-            self.get_left_top(),
-            self.get_right_top(),
-            self.get_left_bottom(),
-            self.get_right_bottom(),
-        ]
     }
 
-    /// C++: TRect::IsFinite —— float 特化（rect.h:321-327）
+    /// Returns true if all four edges are finite.
     pub(crate) fn is_finite(&self) -> bool {
         self.left.is_finite()
             && self.top.is_finite()
@@ -190,20 +322,16 @@ impl TRect<Scalar> {
     }
 }
 
-/// C++: using Rect = TRect\<Scalar\>（rect.h:857）
 pub(crate) type Rect = TRect<Scalar>;
-/// C++: using IRect32 = TRect\<int32_t\>（rect.h:858）
 pub(crate) type IRect32 = TRect<i32>;
+pub(crate) type IRect64 = TRect<i64>;
+pub(crate) type IRect = IRect64;
 
-/// 用元组参数模拟 C++ `MakeEllipseBounds` 的两个重载（rect.h:164-176）：
-/// - `make_ellipse_bounds((center, radii: TSize))`
-/// - `make_ellipse_bounds((center, radii: TPoint))`
 pub(crate) trait MakeEllipseBounds<Args> {
     fn make_ellipse_bounds(args: Args) -> Self;
 }
 
 impl<T: GeometryScalar> MakeEllipseBounds<(TPoint<T>, TSize<T>)> for TRect<T> {
-    /// C++: MakeEllipseBounds(center, radii)（rect.h:164-168）
     fn make_ellipse_bounds(args: (TPoint<T>, TSize<T>)) -> Self {
         let (center, radii) = args;
         Self::make_ltrb(
@@ -216,7 +344,6 @@ impl<T: GeometryScalar> MakeEllipseBounds<(TPoint<T>, TSize<T>)> for TRect<T> {
 }
 
 impl<T: GeometryScalar> MakeEllipseBounds<(TPoint<T>, TPoint<T>)> for TRect<T> {
-    /// C++: MakeEllipseBounds(center, radii)（rect.h:172-176）
     fn make_ellipse_bounds(args: (TPoint<T>, TPoint<T>)) -> Self {
         let (center, radii) = args;
         Self::make_ltrb(
