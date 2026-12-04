@@ -1,3 +1,4 @@
+use super::utils::impl_rect_trivial;
 use super::{GeometryScalar, Point, Scalar, TPoint, TSize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -6,49 +7,6 @@ pub(crate) struct TRect<T> {
     top: T,
     right: T,
     bottom: T,
-}
-
-macro_rules! impl_trivial {
-    () => {};
-
-    (get $name:ident $(; $($rest:tt)*)?) => {
-        paste::paste! {
-            #[inline]
-            pub(crate) fn [<get_ $name>](&self) -> T {
-                self.$name
-            }
-        }
-        $(impl_trivial!($($rest)*);)?
-    };
-    (get x@$x:ident, y@$y:ident $(; $($rest:tt)*)?) => {
-        paste::paste! {
-            #[inline]
-            pub(crate) fn [<get_ $x _ $y>](&self) -> TPoint<T> {
-                TPoint::make_xy(self.$x, self.$y)
-            }
-        }
-        $(impl_trivial!($($rest)*);)?
-    };
-    (make $name:ident $params:tt =>
-        left@$left:expr, top@$top:expr, right@$right:expr, bottom@$bottom:expr
-        $(; $($rest:tt)*)?) => {
-        paste::paste! {
-            pub(crate) fn [<make_ $name>]$params -> Self {
-                Self::make_ltrb($left, $top, $right, $bottom)
-            }
-        }
-        $(impl_trivial!($($rest)*);)?
-    };
-    (make $name:ident $params:tt =>
-        left@$left:expr, top@$top:expr, width@$width:expr, height@$height:expr
-        $(; $($rest:tt)*)?) => {
-        paste::paste! {
-            pub(crate) fn [<make_ $name>]$params -> Self {
-                Self::make_xywh($left, $top, $width, $height)
-            }
-        }
-        $(impl_trivial!($($rest)*);)?
-    };
 }
 
 impl<T: GeometryScalar> TRect<T> {
@@ -71,30 +29,6 @@ impl<T: GeometryScalar> TRect<T> {
             bottom: y.saturating_add(height),
         }
     }
-
-    impl_trivial!(
-        make wh(width: T, height: T) =>
-            left@T::ZERO, top@T::ZERO, width@width, height@height;
-        make size(size: TSize<T>) =>
-            left@T::ZERO, top@T::ZERO, width@size.width, height@size.height;
-        make maximum() =>
-            left@T::MIN, top@T::MIN, right@T::MAX, bottom@T::MAX;
-        make circle_bounds(center: TPoint<T>, radius: T) =>
-            left@center.x.saturating_sub(radius), top@center.y.saturating_sub(radius),
-            right@center.x.saturating_add(radius), bottom@center.y.saturating_add(radius);
-        make origin_size(origin: TPoint<T>, size: TSize<T>) =>
-            left@origin.x, top@origin.y, width@size.width, height@size.height;
-
-        get left;
-        get top;
-        get right;
-        get bottom;
-
-        get x@left, y@top;
-        get x@right, y@top;
-        get x@left, y@bottom;
-        get x@right, y@bottom;
-    );
 
     /// Returns the width, clamped to zero if the right edge precedes the left edge.
     #[inline]
@@ -354,3 +288,27 @@ impl<T: GeometryScalar> MakeEllipseBounds<(TPoint<T>, TPoint<T>)> for TRect<T> {
         )
     }
 }
+
+impl_rect_trivial!(
+    make wh(width: T, height: T) =>
+        left@T::ZERO, top@T::ZERO, width@width, height@height;
+    make size(size: TSize<T>) =>
+        left@T::ZERO, top@T::ZERO, width@size.width, height@size.height;
+    make maximum() =>
+        left@T::MIN, top@T::MIN, right@T::MAX, bottom@T::MAX;
+    make circle_bounds(center: TPoint<T>, radius: T) =>
+        left@center.x.saturating_sub(radius), top@center.y.saturating_sub(radius),
+        right@center.x.saturating_add(radius), bottom@center.y.saturating_add(radius);
+    make origin_size(origin: TPoint<T>, size: TSize<T>) =>
+        left@origin.x, top@origin.y, width@size.width, height@size.height;
+
+    get left;
+    get top;
+    get right;
+    get bottom;
+
+    get x@left, y@top;
+    get x@right, y@top;
+    get x@left, y@bottom;
+    get x@right, y@bottom;
+);

@@ -21,6 +21,7 @@ pub(crate) mod rounding_radii;
 pub(crate) mod rstransform;
 pub(crate) mod scalar;
 pub(crate) mod size;
+pub(crate) mod utils;
 
 // re-export：外部继续使用 `crate::geometry::Point` 等路径，与
 // display_list 的 DlPoint/DlRect 别名对应。
