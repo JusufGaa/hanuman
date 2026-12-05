@@ -1,0 +1,86 @@
+[package]
+name = "hanuman"
+version = "0.1.0"
+authors = ["JusufGaa <jusufgaa@gmail.com>"]
+# Edition 2024 requires rustc >= 1.85. Windows 7 support was dropped
+# from Rust in 1.78, and Win7 builds need rustc <= 1.77, which only
+# knows editions up to 2021 — so the crate stays on edition 2021.
+edition = "2021"
+description = "A wgpu-based rendering engine"
+repository = "https://github.com/hanuman-rs/hanuman"
+license = "Apache-2.0"
+
+[features]
+# The six app flavors are strictly mutually exclusive — exactly one
+# must be enabled (Cargo features are additive, so this is enforced by
+# an `assert!` in `lib.rs`, not by Cargo). `default` is the crate's
+# default feature; every other flavor needs `--no-default-features`.
+#
+# Each flavor activates exactly one windowing stack and forwards the
+# matching rendering stack to `hanuman-backend`:
+# - `default` / `dom`: tao 0.37.3 + backend wgpu 30
+# - `default-win7` / `dom-win7`: tao 0.35.3 + backend wgpu 27 (Windows 7)
+# - `realtime-game`: winit 0.30 + backend wgpu 30
+# - `realtime-game-with-webview`: backend wgpu 30 + WebView, with the
+#   windowing stack chosen by target: winit 0.30 on Windows/macOS/iOS,
+#   tao 0.37.3 on Linux/Android.
+default = ["dep:tao", "dep:wgpu", "hanuman-backend/wgpu30"]
+dom = ["dep:tao", "dep:wgpu", "hanuman-backend/wgpu30"]
+default-win7 = ["dep:tao-win7", "dep:wgpu-win7", "hanuman-backend/wgpu27"]
+dom-win7 = ["dep:tao-win7", "dep:wgpu-win7", "hanuman-backend/wgpu27"]
+realtime-game = ["dep:winit", "dep:wgpu", "hanuman-backend/wgpu30"]
+realtime-game-with-webview = [
+    "dep:winit-webview",
+    "dep:tao-webview",
+    "dep:wgpu",
+    "hanuman-backend/wgpu30",
+]
+# Not a flavor: an additive instrumentation feature that can be
+# attached to any of the flavors above, off by default. Times the
+# renderer initialization stages in the backend (request_adapter /
+# request_device / surface_configure), reporting to stderr.
+perf = ["hanuman-backend/perf"]
+
+[dependencies]
+# The rendering backend: geometry, display list and the wgpu renderer.
+# The backend knows no frame destinations — it takes whatever wgpu
+# surface target the caller hands over, so the windowing stacks stay
+# in this crate.
+hanuman-backend = { path = "../hanuman-backend", default-features = false }
+# The wgpu rendering stack, in the same version as the backend's: the
+# front crate owns the render targets (frame timing and the render
+# pass), so it needs the wgpu types alongside the backend's `BaseTarget`.
+# Optional, activated by exactly one flavor together with the matching
+# backend stack feature.
+wgpu = { version = "30", optional = true }
+# The regular stack for every other target.
+# tao 0.37.3 is on the gtk-rs 0.18 line (gdk-sys 0.18), so it no longer
+# conflicts with the Windows 7 stack below on `links = "gdk-3"`.
+tao = { version = "0.37.3", optional = true }
+winit = { version = "0.30", optional = true }
+# Blocks on the async wgpu setup (`request_adapter`/`request_device`)
+# from the synchronous tao event handler.
+pollster = "0.4"
+
+# The Windows 7 stack (tao 0.37 dropped Windows 7 support, so the
+# dedicated Win7 stack stays below 0.37).
+[target.'cfg(windows)'.dependencies]
+tao-win7 = { package = "tao", version = "0.35.3", optional = true }
+# The Windows 7 compatible rendering stack (same version as the
+# backend's `wgpu27`).
+wgpu-win7 = { package = "wgpu", version = "27", optional = true }
+
+# `realtime-game-with-webview` picks its windowing stack by target. The
+# feature activates both aliases; Cargo only builds the one whose cfg
+# matches, so the other stack is never compiled. The aliases keep these
+# deps independent from the `realtime-game` / `dom` stacks above.
+[target.'cfg(any(windows, target_os = "macos", target_os = "ios"))'.dependencies]
+winit-webview = { package = "winit", version = "0.30", optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+tao-webview = { package = "tao", version = "0.37.3", optional = true }
+
+[package.metadata.docs.rs]
+# The app flavors are mutually exclusive, so only one can be enabled
+# per build; document the default flavor.
+features = ["default"]

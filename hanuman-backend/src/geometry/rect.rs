@@ -1,8 +1,10 @@
 use super::utils::impl_rect_trivial;
 use super::{GeometryScalar, Point, Scalar, TPoint, TSize};
+use getset::CopyGetters;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub(crate) struct TRect<T> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, CopyGetters)]
+#[getset(get_copy = "pub(crate) with_prefix")]
+pub(crate) struct TRect<T: Copy> {
     left: T,
     top: T,
     right: T,
@@ -301,11 +303,6 @@ impl_rect_trivial!(
         right@center.x.saturating_add(radius), bottom@center.y.saturating_add(radius);
     make origin_size(origin: TPoint<T>, size: TSize<T>) =>
         left@origin.x, top@origin.y, width@size.width, height@size.height;
-
-    get left;
-    get top;
-    get right;
-    get bottom;
 
     get x@left, y@top;
     get x@right, y@top;

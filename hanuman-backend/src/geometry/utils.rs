@@ -1,18 +1,6 @@
 macro_rules! impl_rect_trivial {
     () => {};
 
-    (get $name:ident $(; $($rest:tt)*)?) => {
-        impl<T: GeometryScalar> TRect<T> {
-            paste::paste! {
-                #[inline]
-                pub(crate) fn [<get_ $name>](&self) -> T {
-                    self.$name
-                }
-            }
-        }
-        $(impl_rect_trivial!($($rest)*);)?
-    };
-
     (get x@$x:ident, y@$y:ident $(; $($rest:tt)*)?) => {
         impl<T: GeometryScalar> TRect<T> {
             paste::paste! {

@@ -1,6 +1,8 @@
 //! The App for the realtime-game features: composes a winit app, or a
 //! tao app on Linux/Android when WebView is enabled.
 
+use crate::plugin::Plugin;
+
 #[cfg(all(
     feature = "realtime-game-with-webview",
     any(target_os = "linux", target_os = "android")
@@ -33,7 +35,7 @@ impl Default for RealtimeGameApp {
                 feature = "realtime-game-with-webview",
                 any(target_os = "linux", target_os = "android")
             ))]
-            tao_app: TaoApp::new(0, 37, 3),
+            tao_app: TaoApp::builder().build(),
             #[cfg(not(all(
                 feature = "realtime-game-with-webview",
                 any(target_os = "linux", target_os = "android")
@@ -92,9 +94,7 @@ impl crate::app::App for RealtimeGameApp {
             any(target_os = "linux", target_os = "android")
         ))]
         {
-            self.tao_app.set_config(config);
-            self.tao_app.create_window();
-            self.tao_app.run()
+            self.tao_app.run(config)
         }
         #[cfg(not(all(
             feature = "realtime-game-with-webview",
@@ -105,5 +105,16 @@ impl crate::app::App for RealtimeGameApp {
         }
     }
 
-    fn r#use(&mut self) {}
+    fn r#use(&mut self, plugin: Box<dyn Plugin>) {
+        #[cfg(all(
+            feature = "realtime-game-with-webview",
+            any(target_os = "linux", target_os = "android")
+        ))]
+        self.tao_app.use_plugin(plugin);
+        #[cfg(not(all(
+            feature = "realtime-game-with-webview",
+            any(target_os = "linux", target_os = "android")
+        )))]
+        self.winit_app.use_plugin(plugin);
+    }
 }

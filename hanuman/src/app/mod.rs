@@ -2,6 +2,9 @@
 //! dependency-level apps (`dependencies`) and the feature-level apps
 //! (`features`).
 
+use crate::plugin::Plugin;
+use crate::renderer::RenderHook;
+
 // Each windowing type only exists when its stack is built. The
 // placeholders keep the trait's getter signatures well-formed in
 // every flavor; implementors override the getter for their stack.
@@ -80,7 +83,7 @@ pub(crate) trait AppInternal {
 ///
 /// Built with `RunConfig::default()` (event-driven, CPU friendly) or
 /// a struct literal for custom settings.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone)]
 pub struct RunConfig {
     /// Realtime mode: the event loop never sleeps, so the scene can
     /// be rendered continuously (games, animations). Off by default,
@@ -90,6 +93,14 @@ pub struct RunConfig {
     /// as the OS window background (alpha is ignored on Windows) and
     /// as the wgpu clear color. Defaults to white.
     pub background_color: (u8, u8, u8),
+    /// Invoked right before each actual frame render. Render
+    /// invocations skipped by the frame-interval throttle invoke no
+    /// hook. Currently honored by the tao stacks (`default`, `dom`
+    /// and their Windows 7 flavors).
+    pub pre_render: Option<RenderHook>,
+    /// Invoked right after each actual frame render completed, under
+    /// the same conditions as [`RunConfig::pre_render`].
+    pub post_render: Option<RenderHook>,
 }
 
 impl Default for RunConfig {
@@ -97,6 +108,8 @@ impl Default for RunConfig {
         Self {
             realtime: false,
             background_color: (255, 255, 255),
+            pre_render: None,
+            post_render: None,
         }
     }
 }
@@ -105,8 +118,10 @@ pub trait App: AppInternal + Default {
     /// Runs the app with the given [`RunConfig`].
     fn run(&mut self, config: RunConfig);
 
-    /// Uses the app.
-    fn r#use(&mut self);
+    /// Takes ownership of a plugin: its [`Plugin::setup`] fires once
+    /// at registration (before the run), its per-frame hooks fire
+    /// around every actual frame render while the app runs.
+    fn r#use(&mut self, plugin: Box<dyn Plugin>);
 }
 
 // The dependency-level apps are crate-internal building blocks; only

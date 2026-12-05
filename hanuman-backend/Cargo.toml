@@ -1,0 +1,31 @@
+[package]
+name = "hanuman-backend"
+version = "0.1.0"
+edition = "2021"
+description = "The wgpu rendering backend: geometry value types, display list and renderer"
+license = "Apache-2.0"
+
+[features]
+# The rendering stacks; exactly one must be enabled (enforced by an
+# `assert!` in `lib.rs`):
+# - `wgpu30`: wgpu 30, the current default stack (also the `default`
+#   feature, so the backend works standalone out of the box).
+# - `wgpu27`: wgpu 27, the Windows 7 compatible stack.
+# The front crate (`hanuman`) depends with `default-features = false`
+# and forwards exactly one stack per app flavor.
+default = ["wgpu30"]
+wgpu30 = ["dep:wgpu"]
+wgpu27 = ["dep:wgpu-win7"]
+# Not a stack: an additive instrumentation feature (off by default,
+# composable with either stack). Times the renderer initialization
+# stages (request_adapter / request_device / surface_configure),
+# reporting each duration to stderr on completion.
+perf = []
+
+[dependencies]
+wgpu = { version = "30", optional = true }
+getset = "0.1"
+paste = "1"
+
+[target.'cfg(windows)'.dependencies]
+wgpu-win7 = { package = "wgpu", version = "27", optional = true }

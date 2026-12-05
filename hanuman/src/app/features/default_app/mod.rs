@@ -2,6 +2,7 @@
 
 use crate::app::dependencies::tao_app::TaoApp;
 use crate::app::RunConfig;
+use crate::plugin::Plugin;
 
 pub struct DefaultApp {
     tao_app: TaoApp,
@@ -9,15 +10,10 @@ pub struct DefaultApp {
 
 impl Default for DefaultApp {
     fn default() -> Self {
-        // tao 0.37.3 on regular targets, tao-win7 0.35.3 with the
-        // `default-win7` flavor.
-        let (major, minor, patch) = if cfg!(feature = "default-win7") {
-            (0, 35, 3)
-        } else {
-            (0, 37, 3)
-        };
+        // The tao version (0.37.3, or 0.35.3 for the `default-win7`
+        // flavor) is fixed inside the builder by the compiled flavor.
         Self {
-            tao_app: TaoApp::new(major, minor, patch),
+            tao_app: TaoApp::builder().build(),
         }
     }
 }
@@ -39,13 +35,12 @@ impl crate::app::AppInternal for DefaultApp {
 
 impl crate::app::App for DefaultApp {
     fn run(&mut self, config: RunConfig) {
-        // The config must be set before the window is created so its
-        // background color applies.
-        self.tao_app.set_config(config);
-        // Show one window, then enter the event loop.
-        self.tao_app.create_window();
-        self.tao_app.run()
+        // The configuration is fixed by run: applied before the first
+        // window is created, then never changed again.
+        self.tao_app.run(config)
     }
 
-    fn r#use(&mut self) {}
+    fn r#use(&mut self, plugin: Box<dyn Plugin>) {
+        self.tao_app.use_plugin(plugin)
+    }
 }
